@@ -1,4 +1,4 @@
-# models.py
+#cv_scans/models.py
 import uuid
 
 from django.conf import settings

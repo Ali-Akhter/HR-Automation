@@ -1,0 +1,28 @@
+
+from django.db import migrations
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        ('accounts', '0001_initial'),
+    ]
+
+    operations = [
+        migrations.RemoveField(
+            model_name='userprofile',
+            name='company',
+        ),
+        migrations.RemoveField(
+            model_name='userprofile',
+            name='created_at',
+        ),
+        migrations.RemoveField(
+            model_name='userprofile',
+            name='tenant',
+        ),
+        migrations.RemoveField(
+            model_name='userprofile',
+            name='updated_at',
+        ),
+    ]

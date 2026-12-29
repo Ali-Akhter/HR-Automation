@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'accounts',
     'org_tenant',
     'cv_scan',
+    'employee_manage',
 ]
 
 MIDDLEWARE = [
