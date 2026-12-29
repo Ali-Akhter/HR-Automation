@@ -8,6 +8,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/accounts/', include('accounts.urls')),
     path('api/cv_scan/', include('cv_scan.urls')),
+     path("api/employee-manage/", include("employee_manage.urls"))
 ]
 
 if settings.DEBUG:
