@@ -1,4 +1,5 @@
 # employee_manage/views.py
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import viewsets, status
 from rest_framework.exceptions import PermissionDenied
@@ -84,12 +85,16 @@ class EmployeeViewSet(BranchScopedQuerysetMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        # Additional safeguard: ensure related objects belong to same branch
         branch = get_user_branch(self.request.user)
-        return qs.filter(
-            branch=branch,
-            department__branch=branch,
-        ) if self.action in ("list", "retrieve") else qs.filter(branch=branch)
+
+        # Tenant isolation: employee must belong to the user's branch.
+        # NOTE: do NOT add `department__branch=branch` as a plain filter —
+        # that is an INNER JOIN and would drop employees whose department
+        # is NULL. Instead, allow NULL department, and only constrain the
+        # department when it is set.
+        return qs.filter(branch=branch).filter(
+            Q(department__isnull=True) | Q(department__branch=branch)
+        )
 
 
 class EmployeeContactViewSet(BranchScopedQuerysetMixin, viewsets.ModelViewSet):

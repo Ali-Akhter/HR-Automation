@@ -1,0 +1,321 @@
+﻿HR-AUTOMATION BACKEND CONTEXT
+
+================================================================================
+FILE: employee_manage\serializers.py
+================================================================================
+# employee_manage/serializers.py
+from rest_framework import serializers
+
+from .models import (
+    Department,
+    Designation,
+    Employee,
+    EmployeeContact,
+    EmployeeDocument,
+    EmploymentHistory,
+)
+
+
+class DepartmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Department
+        fields = [
+            "id", "branch", "name", "code", "description",
+            "head", "is_active", "created_at", "updated_at",
+        ]
+        read_only_fields = ["id", "branch", "created_at", "updated_at"]
+
+
+class DesignationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Designation
+        fields = [
+            "id", "branch", "department", "title", "code",
+            "description", "grade", "is_active", "created_at", "updated_at",
+        ]
+        read_only_fields = ["id", "branch", "created_at", "updated_at"]
+
+
+class EmployeeContactSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EmployeeContact
+        fields = [
+            "id", "employee", "name", "relationship", "phone",
+            "alternate_phone", "email", "address",
+            "is_primary", "is_emergency", "created_at", "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class EmployeeDocumentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EmployeeDocument
+        fields = [
+            "id", "employee", "document_type", "title", "file",
+            "issue_date", "expiry_date", "document_number", "notes",
+            "uploaded_by", "is_verified", "verified_by", "verified_at",
+            "created_at", "updated_at",
+        ]
+        read_only_fields = [
+            "id", "uploaded_by", "verified_by", "verified_at",
+            "created_at", "updated_at",
+        ]
+
+
+class EmploymentHistorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EmploymentHistory
+        fields = [
+            "id", "employee", "event_type", "effective_date",
+            "from_value", "to_value", "reason", "performed_by",
+            "created_at", "updated_at",
+        ]
+        read_only_fields = ["id", "performed_by", "created_at", "updated_at"]
+
+
+class EmployeeSerializer(serializers.ModelSerializer):
+    contacts = EmployeeContactSerializer(many=True, read_only=True)
+    documents = EmployeeDocumentSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Employee
+        fields = [
+            "id", "employee_code", "user",
+            "first_name", "middle_name", "last_name", "display_name",
+            "date_of_birth", "gender", "marital_status", "nationality", "photo",
+            "email", "personal_email", "phone", "alternate_phone",
+            "address_line1", "address_line2", "city", "state", "country", "postal_code",
+            "branch", "department", "designation", "job_title",
+            "reporting_manager", "employment_type",
+            "joining_date", "probation_end_date", "confirmation_date", "exit_date",
+            "status", "is_active", "termination_reason", "notes",
+            "contacts", "documents",
+            "created_at", "updated_at",
+        ]
+        read_only_fields = [
+            "id", "branch", "display_name", "is_active",
+            "created_at", "updated_at",
+        ]
+
+    def validate_department(self, value):
+        if value is not None:
+            user_branch = self.context["request"].user.profile.branch
+            if value.branch_id != user_branch.id:
+                raise serializers.ValidationError(
+                    "Department does not belong to your branch."
+                )
+        return value
+
+    def validate_designation(self, value):
+        if value is not None:
+            user_branch = self.context["request"].user.profile.branch
+            if value.branch_id != user_branch.id:
+                raise serializers.ValidationError(
+                    "Designation does not belong to your branch."
+                )
+        return value
+
+    def validate_reporting_manager(self, value):
+        if value is not None:
+            user_branch = self.context["request"].user.profile.branch
+            if value.branch_id != user_branch.id:
+                raise serializers.ValidationError(
+                    "Reporting manager does not belong to your branch."
+                )
+        return value
+
+================================================================================
+FILE: employee_manage\urls.py
+================================================================================
+# employee_manage/urls.py
+from rest_framework.routers import DefaultRouter
+
+from .views import (
+    DepartmentViewSet,
+    DesignationViewSet,
+    EmployeeViewSet,
+    EmployeeContactViewSet,
+    EmployeeDocumentViewSet,
+    EmploymentHistoryViewSet,
+)
+
+router = DefaultRouter()
+router.register("departments", DepartmentViewSet, basename="department")
+router.register("designations", DesignationViewSet, basename="designation")
+router.register("employees", EmployeeViewSet, basename="employee")
+router.register("employee-contacts", EmployeeContactViewSet, basename="employee-contact")
+router.register("employee-documents", EmployeeDocumentViewSet, basename="employee-document")
+router.register("employment-history", EmploymentHistoryViewSet, basename="employment-history")
+
+urlpatterns = router.urls
+
+================================================================================
+FILE: employee_manage\permissions.py
+================================================================================
+# employee_manage/permissions.py
+from rest_framework.permissions import DjangoModelPermissions
+
+
+class DjangoModelPermissionsWithView(DjangoModelPermissions):
+    """
+    Same as DRF's DjangoModelPermissions, but also checks view permission
+    for GET/HEAD/OPTIONS requests.
+
+    This closes the gap where DRF allows any authenticated user to read
+    data regardless of model permissions.
+    """
+    perms_map = {
+        "GET": ["%(app_label)s.view_%(model_name)s"],
+        "OPTIONS": ["%(app_label)s.view_%(model_name)s"],
+        "HEAD": ["%(app_label)s.view_%(model_name)s"],
+        "POST": ["%(app_label)s.add_%(model_name)s"],
+        "PUT": ["%(app_label)s.change_%(model_name)s"],
+        "PATCH": ["%(app_label)s.change_%(model_name)s"],
+        "DELETE": ["%(app_label)s.delete_%(model_name)s"],
+    }
+
+================================================================================
+FILE: config\settings.py (REST_FRAMEWORK block)
+================================================================================
+REST_FRAMEWORK = {
+    # Who is the user?
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ],
+
+    # Is the user allowed?
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+}
+================================================================================
+FILE: employee_manage/views.py
+================================================================================
+
+# 
+from django.shortcuts import get_object_or_404
+from rest_framework import viewsets, status
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from .models import (
+    Department,
+    Designation,
+    Employee,
+    EmployeeContact,
+    EmployeeDocument,
+    EmploymentHistory,
+)
+from .permissions import DjangoModelPermissionsWithView
+from .serializers import (
+    DepartmentSerializer,
+    DesignationSerializer,
+    EmployeeSerializer,
+    EmployeeContactSerializer,
+    EmployeeDocumentSerializer,
+    EmploymentHistorySerializer,
+)
+
+
+def get_user_branch(user):
+    """
+    Fail-closed: returns the branch or raises PermissionDenied.
+    """
+    profile = getattr(user, "profile", None)
+    if profile is None or profile.branch_id is None:
+        raise PermissionDenied("User has no branch assignment.")
+    return profile.branch
+
+
+class BranchScopedQuerysetMixin:
+    """
+    Filters queryset by the authenticated user's branch.
+    Subclasses must define `branch_field` (e.g. "branch" or "employee__branch").
+    """
+    branch_field = None
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        branch = get_user_branch(self.request.user)
+        return qs.filter(**{self.branch_field: branch})
+
+
+class DepartmentViewSet(BranchScopedQuerysetMixin, viewsets.ModelViewSet):
+    queryset = Department.objects.all()
+    serializer_class = DepartmentSerializer
+    permission_classes = [IsAuthenticated, DjangoModelPermissionsWithView]
+    branch_field = "branch"
+
+    def perform_create(self, serializer):
+        serializer.save(branch=get_user_branch(self.request.user))
+
+
+class DesignationViewSet(BranchScopedQuerysetMixin, viewsets.ModelViewSet):
+    queryset = Designation.objects.all()
+    serializer_class = DesignationSerializer
+    permission_classes = [IsAuthenticated, DjangoModelPermissionsWithView]
+    branch_field = "branch"
+
+    def perform_create(self, serializer):
+        serializer.save(branch=get_user_branch(self.request.user))
+
+
+class EmployeeViewSet(BranchScopedQuerysetMixin, viewsets.ModelViewSet):
+    queryset = Employee.objects.select_related(
+        "branch", "department", "designation", "reporting_manager"
+    ).prefetch_related("contacts", "documents")
+    serializer_class = EmployeeSerializer
+    permission_classes = [IsAuthenticated, DjangoModelPermissionsWithView]
+    branch_field = "branch"
+
+    def perform_create(self, serializer):
+        serializer.save(branch=get_user_branch(self.request.user))
+
+    def perform_update(self, serializer):
+        # Branch is read-only; no need to override
+        serializer.save()
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        # Additional safeguard: ensure related objects belong to same branch
+        branch = get_user_branch(self.request.user)
+        return qs.filter(
+            branch=branch,
+            department__branch=branch,
+        ) if self.action in ("list", "retrieve") else qs.filter(branch=branch)
+
+
+class EmployeeContactViewSet(BranchScopedQuerysetMixin, viewsets.ModelViewSet):
+    queryset = EmployeeContact.objects.select_related("employee")
+    serializer_class = EmployeeContactSerializer
+    permission_classes = [IsAuthenticated, DjangoModelPermissionsWithView]
+    branch_field = "employee__branch"
+
+    def perform_create(self, serializer):
+        employee = serializer.validated_data["employee"]
+        branch = get_user_branch(self.request.user)
+        if employee.branch_id != branch.id:
+            raise PermissionDenied("Employee does not belong to your branch.")
+        serializer.save()
+
+
+class EmployeeDocumentViewSet(BranchScopedQuerysetMixin, viewsets.ModelViewSet):
+    queryset = EmployeeDocument.objects.select_related("employee")
+    serializer_class = EmployeeDocumentSerializer
+    permission_classes = [IsAuthenticated, DjangoModelPermissionsWithView]
+    branch_field = "employee__branch"
+
+    def perform_create(self, serializer):
+        employee = serializer.validated_data["employee"]
+        branch = get_user_branch(self.request.user)
+        if employee.branch_id != branch.id:
+            raise PermissionDenied("Employee does not belong to your branch.")
+        serializer.save(uploaded_by=self.request.user)
+
+
+class EmploymentHistoryViewSet(BranchScopedQuerysetMixin, viewsets.ReadOnlyModelViewSet):
+    queryset = EmploymentHistory.objects.select_related("employee")
+    serializer_class = EmploymentHistorySerializer
+    permission_classes = [IsAuthenticated, DjangoModelPermissionsWithView]
+    branch_field = "employee__branch"

@@ -1,29 +1,19 @@
+
 import os
 from dotenv import load_dotenv
 from openai import OpenAI
 
 load_dotenv()
 
-api_key = os.getenv("OPENROUTER_API_KEY")
-
-if not api_key:
-    raise ValueError("OPENROUTER_API_KEY was not found in .env")
-
 client = OpenAI(
     base_url="https://openrouter.ai/api/v1",
-    api_key=api_key,
+    api_key=os.getenv("OPENROUTER_API_KEY"),
 )
 
 response = client.chat.completions.create(
-    model="openrouter/free",
+    model=os.getenv("OPENROUTER_MODEL"),
     messages=[
-        {
-            "role": "user",
-            "content": (
-                "You are an assistant for a recruitment system. "
-                "Reply with exactly: OpenRouter connection successful."
-            ),
-        }
+        {"role": "user", "content": "Say hello in one word."}
     ],
 )
 
